@@ -30,21 +30,22 @@ test("condicionBusquedaCliente: cada palabra es una condición (AND) sin tildes"
   const { sql, params } = condicionBusquedaCliente("José morales");
   assert.equal(sql.split(" AND ").length, 2);
   assert.deepEqual(params, ["%Jose%", "%morales%"]);
-  // Sin dígitos no compara contra cédula ni teléfono
+  // Sin dígitos no compara contra cédula ni teléfonos
   assert.doesNotMatch(sql, /regexp_replace/);
 });
 
-test("condicionBusquedaCliente: números cortos buscan cédula pero no teléfono", () => {
+test("condicionBusquedaCliente: números cortos buscan cédula pero no teléfonos", () => {
   const { sql, params } = condicionBusquedaCliente("471");
   assert.match(sql, /regexp_replace\(c\.ClienteRUC/);
   assert.doesNotMatch(sql, /ClienteTelefono/);
   assert.deepEqual(params, ["%471%", "%471%"]);
 });
 
-test("condicionBusquedaCliente: desde 4 dígitos también busca en el teléfono", () => {
+test("condicionBusquedaCliente: desde 4 dígitos también busca en los dos teléfonos", () => {
   const { sql, params } = condicionBusquedaCliente("0982 497 769");
   assert.match(sql, /c\.ClienteTelefono,/);
-  assert.equal(params.length, 3);
+  assert.match(sql, /c\.ClienteTelefono2,/);
+  assert.equal(params.length, 4);
   assert.ok(params.every((p) => p === "%0982497769%"));
 });
 

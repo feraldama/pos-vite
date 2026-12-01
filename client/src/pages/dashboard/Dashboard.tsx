@@ -47,6 +47,7 @@ interface Alquiler {
   ClienteNombre?: string;
   ClienteApellido?: string;
   ClienteTelefono?: string;
+  ClienteTelefono2?: string;
   ClienteRUC?: string;
   AlquilerObservacion?: string;
   prendas: AlquilerPrenda[];
@@ -338,11 +339,16 @@ function Dashboard() {
                               CI/RUC: {alquiler.ClienteRUC}
                             </span>
                           )}
-                          {alquiler.ClienteTelefono && (
-                            <span className="block text-xs text-gray-500">
-                              {alquiler.ClienteTelefono}
-                            </span>
-                          )}
+                          {[alquiler.ClienteTelefono, alquiler.ClienteTelefono2]
+                            .filter(Boolean)
+                            .map((tel) => (
+                              <span
+                                key={tel}
+                                className="block text-xs text-gray-500"
+                              >
+                                {tel}
+                              </span>
+                            ))}
                         </td>
                         <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                           <div>{formatearFecha(alquiler.AlquilerFechaEntrega)}</div>
@@ -550,11 +556,16 @@ function Dashboard() {
                               CI/RUC: {alquiler.ClienteRUC}
                             </span>
                           )}
-                          {alquiler.ClienteTelefono && (
-                            <span className="block text-xs text-gray-500">
-                              {alquiler.ClienteTelefono}
-                            </span>
-                          )}
+                          {[alquiler.ClienteTelefono, alquiler.ClienteTelefono2]
+                            .filter(Boolean)
+                            .map((tel) => (
+                              <span
+                                key={tel}
+                                className="block text-xs text-gray-500"
+                              >
+                                {tel}
+                              </span>
+                            ))}
                         </td>
                         <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
                           <div>

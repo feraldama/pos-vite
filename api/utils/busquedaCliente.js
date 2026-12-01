@@ -1,7 +1,7 @@
 // Búsqueda de clientes compartida por el dashboard (alquileres próximos) y la
 // pantalla de Clientes.
 //
-// - Por nombre, apellido, cédula/RUC o teléfono.
+// - Por nombre, apellido, cédula/RUC o teléfono (cualquiera de los dos).
 // - Cada palabra tiene que aparecer, en cualquier orden: "morales luis".
 // - Sin distinguir mayúsculas ni tildes: "alarcon" encuentra "ALARCÓN"
 //   (la ñ se respeta).
@@ -53,7 +53,8 @@ function condicionBusquedaCliente(busqueda, alias = "c") {
     }
     if (digitos.length >= MIN_DIGITOS_TELEFONO) {
       opciones.push(`${soloDigitos("ClienteTelefono")} LIKE ?`);
-      params.push(`%${digitos}%`);
+      opciones.push(`${soloDigitos("ClienteTelefono2")} LIKE ?`);
+      params.push(`%${digitos}%`, `%${digitos}%`);
     }
     sql.push(`(${opciones.join(" OR ")})`);
   }

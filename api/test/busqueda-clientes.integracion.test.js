@@ -1,5 +1,8 @@
 // Tests contra la base: búsqueda de clientes (dashboard y pantalla de
-// Clientes). Usan los datos propios de crearEntorno y los borran al final.
+// Clientes) y separación de teléfonos de la migración. Usan los datos
+// propios de crearEntorno y los borran al final.
+const fs = require("fs");
+const path = require("path");
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -19,16 +22,17 @@ describe("búsqueda de clientes (integración)", { skip: saltear }, () => {
   const ci = digitos(7);
   const ruc = `${ci}-${digitos(1)}`;
   const telefono = `09${digitos(8)}`;
+  const telefono2 = `09${digitos(8)}`;
 
   before(async () => {
     e = await crearEntorno({ stock: 2 });
-    // Cliente con tilde, cédula y teléfono; el apellido del entorno es único
-    // y sirve para que la búsqueda no choque con datos reales
+    // Cliente con tilde, cédula y dos teléfonos; el apellido del entorno es
+    // único y sirve para que la búsqueda no choque con datos reales
     await pool.query(
       `UPDATE clientes SET "ClienteNombre" = 'JOSÉ', "ClienteRUC" = $1,
-         "ClienteTelefono" = $2
-       WHERE "ClienteId" = $3`,
-      [ruc, telefono, e.clienteId]
+         "ClienteTelefono" = $2, "ClienteTelefono2" = $3
+       WHERE "ClienteId" = $4`,
+      [ruc, telefono, telefono2, e.clienteId]
     );
     // Alquiler pendiente en 2040: fuera de cualquier rango "próximos N días"
     const r = await llamar(C.createAlquiler, {
@@ -43,6 +47,7 @@ describe("búsqueda de clientes (integración)", { skip: saltear }, () => {
 
   describe("dashboard: alquileres próximos", () => {
     const apellido = () =>
+      // el apellido del entorno es el sufijo único (en minúsculas)
       pool
         .query(`SELECT "ClienteApellido" FROM clientes WHERE "ClienteId" = $1`, [
           e.clienteId,
@@ -75,8 +80,8 @@ describe("búsqueda de clientes (integración)", { skip: saltear }, () => {
 
     test("encuentra por cédula con puntos y por teléfono escrito por partes", async () => {
       const conPuntos = ci.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-      const telPorPartes = `${telefono.slice(0, 4)} ${telefono.slice(4, 7)}-${telefono.slice(7)}`;
-      for (const q of [conPuntos, ruc, telefono, telPorPartes]) {
+      const tel2PorPartes = `${telefono2.slice(0, 4)} ${telefono2.slice(4, 7)}-${telefono2.slice(7)}`;
+      for (const q of [conPuntos, ruc, telefono, tel2PorPartes]) {
         const entrega = await buscar(C.getAlquileresProximosEntrega, q);
         const devolucion = await buscar(C.getAlquileresProximosDevolucion, q);
         for (const body of [entrega, devolucion]) {
@@ -105,7 +110,7 @@ describe("búsqueda de clientes (integración)", { skip: saltear }, () => {
   describe("pantalla de Clientes", () => {
     test("busca por teléfono, cédula con puntos y nombre sin tilde", async () => {
       const conPuntos = ci.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-      for (const q of [telefono, conPuntos, `jose ${ci}`]) {
+      for (const q of [telefono2, conPuntos, `jose ${ci}`]) {
         const { clientes, total } = await Cliente.search(q, 10, 0, "ClienteId", "ASC");
         assert.ok(
           clientes.some((c) => c.ClienteId === e.clienteId),
@@ -124,6 +129,56 @@ describe("búsqueda de clientes (integración)", { skip: saltear }, () => {
         "ASC"
       );
       assert.ok(clientes.some((c) => c.ClienteId === e.clienteId));
+    });
+  });
+
+  describe("migración: separar teléfonos pegados", () => {
+    test("separa solo dos celulares de 10 dígitos; el resto queda igual", async () => {
+      const archivo = path.join(
+        __dirname,
+        "../db/migrations/2026-11-18_cliente_telefono2.sql"
+      );
+      const update = /UPDATE public\.clientes[\s\S]*?;/.exec(
+        fs.readFileSync(archivo, "utf8")
+      )[0];
+
+      const casos = [
+        // [teléfono original, teléfono esperado, teléfono 2 esperado]
+        ["09811111110972222222", "0981111111", "0972222222"],
+        ["0981111111097222222", "0981111111097222222", ""], // falta un dígito
+        ["0981111111", "0981111111", ""],
+        ["02112345670981111111", "02112345670981111111", ""], // fijo + celular
+      ];
+
+      // En una transacción que se descarta: no toca los datos reales
+      const cx = await pool.connect();
+      try {
+        await cx.query("BEGIN");
+        const ids = [];
+        for (const [tel] of casos) {
+          const r = await cx.query(
+            `INSERT INTO clientes ("ClienteNombre", "ClienteTelefono", "UsuarioId")
+             VALUES ('TEST MIGRACION', $1, $2) RETURNING "ClienteId"`,
+            [tel, e.usuarioId]
+          );
+          ids.push(r.rows[0].ClienteId);
+        }
+        await cx.query(update);
+        const { rows } = await cx.query(
+          `SELECT "ClienteId", "ClienteTelefono", "ClienteTelefono2"
+           FROM clientes WHERE "ClienteId" = ANY($1)`,
+          [ids]
+        );
+        const porId = new Map(rows.map((r) => [r.ClienteId, r]));
+        casos.forEach(([original, tel, tel2], i) => {
+          const fila = porId.get(ids[i]);
+          assert.equal(fila.ClienteTelefono, tel, `caso ${original}`);
+          assert.equal(fila.ClienteTelefono2, tel2, `caso ${original}`);
+        });
+      } finally {
+        await cx.query("ROLLBACK").catch(() => {});
+        cx.release();
+      }
     });
   });
 });

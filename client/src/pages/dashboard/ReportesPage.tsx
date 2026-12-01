@@ -29,6 +29,23 @@ interface Pago {
   RegistroDiarioCajaDetalle: string;
 }
 
+interface PrendaReporte {
+  AlquilerPrendasId: number;
+  ProductoId: number;
+  AlquilerPrendasPrecio: number;
+  ProductoNombre: string | null;
+  ProductoCodigo: string | null;
+}
+
+// Fila de la tabla del reporte: texto suelto o una celda que ocupa varias columnas
+type CeldaReporte =
+  | string
+  | {
+      content: string;
+      colSpan: number;
+      styles: { fontStyle: "italic"; textColor: [number, number, number] };
+    };
+
 interface Alquiler {
   AlquilerId: number;
   AlquilerFechaAlquiler: string;
@@ -36,6 +53,7 @@ interface Alquiler {
   AlquilerEntrega: number;
   SaldoPendiente: number;
   Pagos: Pago[];
+  Prendas?: PrendaReporte[];
   ClienteNombre?: string;
   ClienteApellido?: string;
 }
@@ -234,7 +252,7 @@ const ReportesPage: React.FC = () => {
       y += 10;
 
       // Tabla de alquileres (con columna Cliente cuando es "Todos")
-      const alquileresRows: string[][] = [];
+      const alquileresRows: CeldaReporte[][] = [];
       let totalAlquileres = 0;
       let totalSaldoPendiente = 0;
 
@@ -270,6 +288,26 @@ const ReportesPage: React.FC = () => {
 
         totalAlquileres += Number(alquiler.AlquilerTotal);
         totalSaldoPendiente += Number(alquiler.SaldoPendiente);
+
+        // Prendas del alquiler: una fila por prenda debajo del alquiler
+        (alquiler.Prendas || []).forEach((prenda) => {
+          const descripcion = [
+            prenda.ProductoCodigo,
+            prenda.ProductoNombre || `Producto ${prenda.ProductoId}`,
+          ]
+            .filter(Boolean)
+            .join(" - ");
+          alquileresRows.push([
+            "",
+            {
+              content: `  Prenda: ${descripcion} (Gs. ${formatMiles(
+                prenda.AlquilerPrendasPrecio
+              )})`,
+              colSpan: esTodos ? 5 : 4,
+              styles: { fontStyle: "italic", textColor: [71, 85, 105] },
+            },
+          ]);
+        });
 
         // Si tiene pagos, agregar información de pagos
         if (alquiler.Pagos && alquiler.Pagos.length > 0) {

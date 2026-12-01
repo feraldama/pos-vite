@@ -136,6 +136,38 @@ export const searchAlquileres = async (
   }
 };
 
+export interface PrendaHistorialCliente {
+  AlquilerId: number;
+  AlquilerFechaAlquiler: string;
+  AlquilerFechaEntrega: string;
+  AlquilerFechaDevolucion: string;
+  AlquilerEstado: string;
+  AlquilerPrendasId: number;
+  ProductoId: number;
+  AlquilerPrendasPrecio: number;
+  ProductoNombre: string | null;
+  ProductoCodigo: string | null;
+  TipoPrendaNombre: string | null;
+  TieneImagen: boolean;
+}
+
+// Todas las prendas que alquiló el cliente, las más recientes primero
+export const getHistorialPrendasCliente = async (
+  clienteId: number | string
+): Promise<PrendaHistorialCliente[]> => {
+  try {
+    const response = await api.get(`/alquiler/cliente/${clienteId}/prendas`);
+    return response.data.data;
+  } catch (error) {
+    const axiosError = error as AxiosError<{ message?: string }>;
+    throw (
+      axiosError.response?.data || {
+        message: "Error al obtener el historial de prendas del cliente",
+      }
+    );
+  }
+};
+
 export const getAlquileresPendientesPorCliente = async (
   clienteId: number,
   localId?: number

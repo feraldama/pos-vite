@@ -29,6 +29,8 @@ interface DataTableProps<T extends DataTableRow> {
   emptyMessage?: string;
   actions?: boolean;
   customActions?: (item: T) => React.ReactNode;
+  /** Botones extra que se muestran antes de editar/eliminar. */
+  extraActions?: (item: T) => React.ReactNode;
   getStatusColor?: (status: unknown) => string;
   getStatusText?: (status: unknown) => string;
   sortKey?: string;
@@ -51,6 +53,7 @@ function DataTable<T extends DataTableRow>({
   emptyMessage = "No se encontraron registros",
   actions = true,
   customActions,
+  extraActions,
   getStatusColor,
   getStatusText,
   sortKey,
@@ -190,6 +193,7 @@ function DataTable<T extends DataTableRow>({
                   ) : (
                     // gap-2 = 8px, la separación mínima entre targets táctiles
                     <div className="flex gap-2">
+                      {extraActions?.(item)}
                       {onEdit && (
                         <button
                           type="button"

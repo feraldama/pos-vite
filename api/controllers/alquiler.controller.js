@@ -756,6 +756,30 @@ exports.getAlquileresPendientesPorCliente = async (req, res) => {
   }
 };
 
+// Historial de prendas alquiladas por un cliente (todas, sin rango de fechas)
+exports.getHistorialPrendasPorCliente = async (req, res) => {
+  try {
+    const { clienteId } = req.params;
+    if (!/^\d+$/.test(String(clienteId || ""))) {
+      return res.status(400).json({
+        success: false,
+        message: "El ID del cliente debe ser un número",
+      });
+    }
+    const prendas = await Alquiler.getHistorialPrendasPorCliente(
+      Number(clienteId)
+    );
+    res.json({ success: true, data: prendas });
+  } catch (error) {
+    console.error("Error al obtener historial de prendas del cliente:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error al obtener el historial de prendas del cliente",
+      error: error.message,
+    });
+  }
+};
+
 // Obtener deudas pendientes agrupadas por cliente
 exports.getDeudasPendientesPorCliente = async (req, res) => {
   try {

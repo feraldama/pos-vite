@@ -18,6 +18,11 @@ router.get(
   alquilerController.getAlquileresPendientesPorCliente
 );
 router.get(
+  "/cliente/:clienteId/prendas",
+  authMiddleware,
+  alquilerController.getHistorialPrendasPorCliente
+);
+router.get(
   "/reporte",
   authMiddleware,
   alquilerController.getReporteAlquileresPorCliente

@@ -374,6 +374,44 @@ const Alquiler = {
     });
   },
 
+  // Historial de prendas alquiladas por un cliente: todas las prendas de
+  // todos sus alquileres, sin rango de fechas, las más recientes primero.
+  // Incluye los cancelados: el estado se muestra en pantalla.
+  getHistorialPrendasPorCliente: (clienteId) => {
+    return new Promise((resolve, reject) => {
+      const query = `
+        SELECT
+          a.AlquilerId,
+          a.AlquilerFechaAlquiler,
+          a.AlquilerFechaEntrega,
+          a.AlquilerFechaDevolucion,
+          a.AlquilerEstado,
+          ap.AlquilerPrendasId,
+          ap.ProductoId,
+          ap.AlquilerPrendasPrecio,
+          p.ProductoNombre,
+          p.ProductoCodigo,
+          tp.TipoPrendaNombre,
+          (COALESCE(octet_length(p.ProductoImagen), 0) > 0) AS TieneImagen
+        FROM alquiler a
+        INNER JOIN alquilerprendas ap ON ap.AlquilerId = a.AlquilerId
+        LEFT JOIN producto p ON ap.ProductoId = p.ProductoId
+        LEFT JOIN tipoprenda tp ON p.TipoPrendaId = tp.TipoPrendaId
+        WHERE a.ClienteId = ?
+        ORDER BY a.AlquilerFechaAlquiler DESC, a.AlquilerId DESC, ap.AlquilerPrendasId ASC
+      `;
+      db.query(query, [clienteId], (err, results) => {
+        if (err) return reject(err);
+        resolve(
+          results.map((row) => ({
+            ...row,
+            AlquilerPrendasPrecio: Number(row.AlquilerPrendasPrecio),
+          }))
+        );
+      });
+    });
+  },
+
   // Obtener deudas pendientes agrupadas por cliente
   getDeudasPendientesPorCliente: () => {
     return new Promise((resolve, reject) => {
@@ -460,6 +498,38 @@ const Alquiler = {
     return porAlquiler;
   },
 
+  // Prendas de los alquileres del reporte, agrupadas por AlquilerId
+  getPrendasReporte: async (alquilerIds) => {
+    const porAlquiler = new Map();
+    if (!alquilerIds.length) return porAlquiler;
+    const rows = await db.query(
+      `SELECT
+        ap.AlquilerId,
+        ap.AlquilerPrendasId,
+        ap.ProductoId,
+        ap.AlquilerPrendasPrecio,
+        p.ProductoNombre,
+        p.ProductoCodigo
+      FROM alquilerprendas ap
+      LEFT JOIN producto p ON ap.ProductoId = p.ProductoId
+      WHERE ap.AlquilerId = ANY(?)
+      ORDER BY ap.AlquilerId, ap.AlquilerPrendasId`,
+      [alquilerIds]
+    );
+    for (const row of rows) {
+      const prendas = porAlquiler.get(row.AlquilerId) || [];
+      prendas.push({
+        AlquilerPrendasId: row.AlquilerPrendasId,
+        ProductoId: row.ProductoId,
+        AlquilerPrendasPrecio: Number(row.AlquilerPrendasPrecio),
+        ProductoNombre: row.ProductoNombre,
+        ProductoCodigo: row.ProductoCodigo,
+      });
+      porAlquiler.set(row.AlquilerId, prendas);
+    }
+    return porAlquiler;
+  },
+
   // Obtener reporte de todos los alquileres en rango de fechas (sin filtrar por cliente)
   getReporteAlquileresTodos: (fechaDesde, fechaHasta) => {
     return new Promise((resolve, reject) => {
@@ -482,9 +552,11 @@ const Alquiler = {
           if (err) return reject(err);
 
           try {
-            const pagosPorAlquiler = await Alquiler.getPagosReporte(
-              alquileresResults.map((a) => a.AlquilerId)
-            );
+            const ids = alquileresResults.map((a) => a.AlquilerId);
+            const [pagosPorAlquiler, prendasPorAlquiler] = await Promise.all([
+              Alquiler.getPagosReporte(ids),
+              Alquiler.getPrendasReporte(ids),
+            ]);
             const alquileresConDetalle = alquileresResults.map((alquiler) => {
               const total = Number(alquiler.AlquilerTotal) || 0;
               const entrega = Number(alquiler.AlquilerEntrega) || 0;
@@ -496,6 +568,7 @@ const Alquiler = {
                 AlquilerDescuento: descuento,
                 SaldoPendiente: total - entrega - descuento,
                 Pagos: pagosPorAlquiler.get(alquiler.AlquilerId) || [],
+                Prendas: prendasPorAlquiler.get(alquiler.AlquilerId) || [],
               };
             });
             resolve({
@@ -548,9 +621,11 @@ const Alquiler = {
             if (err) return reject(err);
 
             try {
-              const pagosPorAlquiler = await Alquiler.getPagosReporte(
-                alquileresResults.map((a) => a.AlquilerId)
-              );
+              const ids = alquileresResults.map((a) => a.AlquilerId);
+              const [pagosPorAlquiler, prendasPorAlquiler] = await Promise.all([
+                Alquiler.getPagosReporte(ids),
+                Alquiler.getPrendasReporte(ids),
+              ]);
               const alquileresConDetalle = alquileresResults.map((alquiler) => {
                 const total = Number(alquiler.AlquilerTotal) || 0;
                 const entrega = Number(alquiler.AlquilerEntrega) || 0;
@@ -562,6 +637,7 @@ const Alquiler = {
                   AlquilerDescuento: descuento,
                   SaldoPendiente: total - entrega - descuento,
                   Pagos: pagosPorAlquiler.get(alquiler.AlquilerId) || [],
+                  Prendas: prendasPorAlquiler.get(alquiler.AlquilerId) || [],
                 };
               });
               resolve({

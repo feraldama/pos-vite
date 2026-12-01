@@ -3,8 +3,9 @@ import Modal from "../common/Modal";
 import SearchButton from "../common/Input/SearchButton";
 import ActionButton from "../common/Button/ActionButton";
 import DataTable from "../common/Table/DataTable";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { ClockIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { useAuth } from "../../contexts/useAuth";
+import HistorialPrendasModal from "./HistorialPrendasModal";
 
 interface Cliente {
   id: string | number;
@@ -73,6 +74,9 @@ export default function CustomersList({
   });
 
   const { user } = useAuth();
+  const [clienteHistorial, setClienteHistorial] = useState<Cliente | null>(
+    null
+  );
 
   useEffect(() => {
     if (currentCliente) {
@@ -151,11 +155,35 @@ export default function CustomersList({
         data={clientes}
         onEdit={onEdit}
         onDelete={onDelete}
+        extraActions={(cliente) => (
+          <button
+            type="button"
+            onClick={() => setClienteHistorial(cliente)}
+            aria-label={`Ver historial de prendas del cliente ${cliente.ClienteId}`}
+            title="Historial de prendas"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-600 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+          >
+            <ClockIcon aria-hidden="true" className="h-5 w-5" />
+          </button>
+        )}
         emptyMessage="No se encontraron clientes"
         sortKey={sortKey}
         sortOrder={sortOrder}
         onSort={onSort}
       />
+      {clienteHistorial && (
+        <HistorialPrendasModal
+          open
+          onClose={() => setClienteHistorial(null)}
+          clienteId={clienteHistorial.ClienteId}
+          nombreCliente={[
+            clienteHistorial.ClienteNombre,
+            clienteHistorial.ClienteApellido,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        />
+      )}
       {isModalOpen && (
         <Modal
           open={isModalOpen}
